@@ -1,0 +1,1061 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>研究缺口工作台 · MVP</title>
+<style>
+  :root{
+    --bg:#0f1419; --panel:#161d26; --panel2:#1c2632; --line:#2a3746;
+    --text:#e6edf3; --muted:#8b9bb0; --accent:#3fb6a8; --accent2:#4a9eff;
+    --hi:#f5c451; --ok:#3fb950; --warn:#d29922; --bad:#f85149; --low:#8b949e;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;overflow:hidden}
+  button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 12px;transition:.15s}
+  button:hover:not(:disabled){border-color:var(--accent);color:#fff}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#06231f;font-weight:600}
+  button.primary:hover:not(:disabled){filter:brightness(1.08);color:#06231f}
+  button.ghost{background:transparent}
+  input,select,textarea{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;outline:none}
+  input:focus,select:focus,textarea:focus{border-color:var(--accent2)}
+  .muted{color:var(--muted)}
+  .hidden{display:none!important}
+  .tag{font-size:11px;padding:1px 7px;border-radius:20px;background:#22303f;color:var(--muted)}
+  .brand .tag{background:var(--accent);color:#06231f}
+
+  #app{display:flex;flex-direction:column;height:100%}
+  .topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex:0 0 auto;z-index:20}
+  .brand{font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+  .topbar-mid{display:flex;align-items:center;gap:12px;flex:1}
+  .topbar-right{display:flex;align-items:center;gap:8px}
+  .mode-switch{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .mode-switch .seg{border:none;border-radius:0;background:transparent;padding:6px 12px}
+  .mode-switch .seg.active{background:var(--accent);color:#06231f;font-weight:600}
+  .bell{position:relative}
+  .bell .dot{position:absolute;top:2px;right:2px;width:8px;height:8px;background:var(--bad);border-radius:50%;border:2px solid var(--panel)}
+  .badge{font-size:11px;background:var(--accent2);color:#001;border-radius:20px;padding:0 6px;margin-left:4px}
+
+  .guidebar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#16281f;border-bottom:1px solid #245b3a;color:#bfe6c8;font-size:13px;flex:0 0 auto}
+  .guidebar .step{display:flex;align-items:center;gap:6px}
+  .guidebar .step .n{width:18px;height:18px;border-radius:50%;background:#245b3a;display:grid;place-items:center;font-size:11px}
+
+  .dashboard{display:flex;flex-direction:column;gap:8px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line);flex:0 0 auto}
+  .dash-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+  .dash-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .dash-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
+  .dash-card .dc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .dash-card .dc-name{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dash-card .dc-meta{font-size:11px;color:var(--muted);margin:4px 0 6px}
+  .dash-card .dc-stats{display:flex;gap:10px;font-size:12px;flex-wrap:wrap}
+  .dash-card .dc-stats b{color:var(--text)}
+  .dash-card .dc-acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .dash-card .dc-acts button{padding:3px 8px;font-size:12px}
+  .dash-empty{border:1px dashed var(--line);border-radius:var(--radius);padding:14px;text-align:center;color:var(--muted);font-size:12px}
+
+  .taskbar{padding:8px 16px;background:#182636;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;font-size:13px;flex:0 0 auto}
+  .progress{flex:1;height:8px;background:#22303f;border-radius:20px;overflow:hidden}
+  .progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .3s}
+
+  .grid{display:grid;grid-template-columns:300px 1fr 340px;gap:10px;padding:10px 16px;flex:1;min-height:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px;gap:8px}
+  .panel-head .muted{font-weight:400}
+
+  .tree-head{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .tree-head button{padding:4px 9px;font-size:12px}
+  #treeBody{flex:1;overflow:auto;padding:6px}
+  .tr-row{display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:6px;font-size:12.5px;white-space:nowrap;border:1px solid transparent}
+  .tr-row.cat{cursor:pointer}
+  .tr-row.cat:hover{background:var(--panel2)}
+  .tr-row.cat.sel{background:#12303a;border-color:var(--accent)}
+  .tr-tog{width:14px;text-align:center;color:var(--muted);cursor:pointer;flex:0 0 auto}
+  .tr-name{flex:1;overflow:hidden;text-overflow:ellipsis}
+  .tr-meta{color:var(--muted);font-size:11px;flex:0 0 auto}
+  .tr-row.cat .tr-parse{padding:1px 7px;font-size:10.5px;flex:0 0 auto;border-radius:6px;border-color:var(--accent);color:#cdeef8;background:rgba(63,182,168,.12)}
+  .tr-row.doc{font-size:12px;color:#cdd9e5}
+  .tr-row.doc .tr-name{color:#cdd9e5}
+  .tr-docsub{color:var(--muted);font-size:10.5px;display:flex;gap:6px;align-items:center;flex:0 0 auto}
+  .tr-docsub button{padding:1px 6px;font-size:10.5px}
+  .st{font-size:10.5px;padding:0 6px;border-radius:20px;white-space:nowrap;flex:0 0 auto}
+  .st.ok{background:#12331d;color:#5fd17a} .st.wait{background:#33290f;color:#e3b341}
+  .st.run{background:#122b3d;color:#6bb6ff} .st.fail{background:#3a1517;color:#ff7b72}
+  .tree-foot{padding:8px;border-top:1px solid var(--line)}
+
+  .map-head{padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px}
+  #mapScroll{flex:1;overflow:auto;position:relative;background:#0c1116}
+  .map-canvas{position:relative;margin:14px}
+  .map-canvas svg{position:absolute;left:0;top:0;overflow:visible}
+  .mln{fill:none;stroke:#33465a;stroke-width:1.4}
+  .mm-node{position:absolute;display:grid;place-items:center;text-align:center;background:linear-gradient(135deg,#1c3a3a,#16303a);border:1px solid var(--accent);border-radius:10px;font-weight:600;font-size:12.5px;padding:6px;overflow:hidden}
+  .mm-gap{position:absolute;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent2);border-radius:8px;padding:6px 8px;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+  .mm-gap:hover{border-color:var(--accent)}
+  .mm-gap.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(63,182,168,.4)}
+  .mg-top{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+  .mg-top .chip{font-size:10px;padding:0 6px}
+  .mg-top b{color:var(--accent2);font-size:11px}
+  .mg-desc{font-size:11.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mg-sub{font-size:10px;color:var(--muted)}
+  .mm-topic{position:absolute;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:6px 8px;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+  .mm-topic:hover{border-color:var(--accent)}
+  .mm-topic.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(63,182,168,.4)}
+  .mt-desc{font-size:11.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .mt-src{font-size:10px;color:var(--accent2)}
+  #mapDetail{border-top:1px solid var(--line);padding:10px 12px;max-height:44%;overflow:auto;flex:0 0 auto}
+  .det-head{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;font-size:12.5px}
+  .det-desc{font-size:12.5px;margin-bottom:6px}
+  .det-acts{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+  .det-acts button{padding:3px 10px;font-size:12px}
+  .det-ev{display:flex;flex-direction:column;gap:6px}
+
+  .chip{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--muted);background:#1a232e}
+  .chip.conf-高{border-color:#2c6d3f;color:#5fd17a} .chip.conf-中{border-color:#6b5a1f;color:#e3b341} .chip.conf-低{border-color:#4a4f57;color:#9aa6b2}
+  .chip.infer{border-color:#6b3b1f;color:#ffb877}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .badge-strong{display:inline-flex;gap:6px;align-items:center;font-size:11px;background:#14232c;border:1px solid #244b5a;border-radius:20px;padding:2px 8px;color:#9fd8e6}
+  .badge-strong b{color:#cdeef8}
+  .reviewed{font-size:11px;color:#9fd8e6}
+  .rs-badge{font-weight:600}
+  .rs-badge.rv-ok{color:#5fd17a} .rs-badge.rv-no{color:#ff7b72} .rs-badge.rv-mid{color:#e3b341}
+
+  .reader-body{overflow:auto;padding:12px;flex:1;font-size:13px}
+  .reader-page{background:#0c1116;border:1px solid var(--line);border-radius:8px;padding:14px;line-height:1.8}
+  .reader-page .rp-head{font-size:11px;color:var(--muted);margin-bottom:8px;border-bottom:1px dashed var(--line);padding-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+  .rp-title{background:none;border:none;color:#cdeef8;cursor:pointer;font:inherit;padding:0;text-align:left}
+  .rp-title:hover{text-decoration:underline}
+  mark{background:#5a4a12;color:#ffe08a;padding:0 2px;border-radius:3px}
+  .reader-nav{display:flex;gap:6px;margin-top:10px;align-items:center}
+  .reader-nav button{flex:1;padding:4px;font-size:12px}
+  .ev-link{text-align:left;background:#141c25;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12px;color:#bcd;display:flex;gap:6px;align-items:flex-start}
+  .ev-link:hover{border-color:var(--accent);color:#fff}
+  .ev-link .pg{color:var(--accent2);white-space:nowrap;font-size:11px}
+  .empty{display:grid;place-items:center;flex:1;text-align:center;color:var(--muted);padding:30px}
+  .empty .big{font-size:34px;margin-bottom:8px}
+
+  #modalRoot{position:fixed;inset:0;z-index:60;pointer-events:none}
+  .overlay{position:absolute;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;pointer-events:auto;padding:20px}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(720px,94vw);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .modal.wide{width:min(860px,95vw)}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700}
+  .modal-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+  .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+  .imp-target{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:12px}
+  .imp-target b{color:#cdeef8}
+  .imp-target button{padding:3px 9px;font-size:11.5px}
+  .imp-newcat{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-size:12px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:12px;color:var(--muted)}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .filelist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:200px;overflow:auto}
+  .filelist li{display:flex;justify-content:space-between;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px}
+  .tabs2{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .tabs2 button{border:none;background:transparent;border-radius:0;border-bottom:2px solid transparent;padding:8px 10px}
+  .tabs2 button.active{border-bottom-color:var(--accent);color:#fff}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13px}
+  .kv .k{color:var(--muted)}
+  .trace-ev{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:12px;margin:4px 0}
+  .set-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .set-row:last-child{border:none}
+
+  #toastRoot{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;align-items:center}
+  .toast{background:#1f2c3a;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:8px 16px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:pop .2s ease}
+  .toast.err{border-left-color:var(--bad)} .toast.warn{border-left-color:var(--warn)}
+  @keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+  #sysRoot{position:fixed;top:16px;right:16px;z-index:85;display:flex;flex-direction:column;gap:10px;width:320px}
+  .sysnotif{background:rgba(28,38,50,.97);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:13px;animation:pop .25s ease;cursor:pointer}
+  .sysnotif .sn-title{font-weight:600;display:flex;justify-content:space-between;gap:8px}
+  .sysnotif .sn-small{font-size:11px;color:var(--muted);margin-top:2px}
+
+  [data-tip]{position:relative}
+  [data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:130%;left:50%;transform:translateX(-50%);background:#0a0f14;border:1px solid var(--line);color:var(--text);font-size:11px;padding:5px 9px;border-radius:6px;white-space:nowrap;z-index:90;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+
+  #spotlight{position:fixed;inset:0;z-index:300;display:none;pointer-events:none}
+  #spotlight.show{display:block}
+  .spot-box{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);width:min(460px,92vw);background:var(--panel);border:1px solid var(--accent);border-radius:12px;padding:16px 18px;box-shadow:0 16px 50px rgba(0,0,0,.6);z-index:301;pointer-events:auto}
+  .spot-box .sp-title{font-weight:700;margin-bottom:6px;color:var(--accent)}
+  .spot-glow{position:relative;z-index:75;border-radius:10px;box-shadow:0 0 0 2px var(--accent),0 0 0 8px rgba(63,182,168,.28),0 0 0 100vmax rgba(6,10,14,.60);transition:box-shadow .15s}
+  .run-done{position:sticky;top:0;z-index:5;margin:0 0 10px;background:rgba(63,182,168,.14);border:1px solid var(--accent);color:#cdeef8;border-radius:8px;padding:8px 12px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .run-done b{color:#fff}
+  .run-done button{padding:2px 9px;font-size:11.5px;border-color:var(--accent);color:#cdeef8;background:rgba(63,182,168,.12)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2a3746;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand">研究缺口工作台 <span class="tag" id="engineTag">离线引擎</span></div>
+    <div class="topbar-mid">
+      <span class="mode-switch">
+        <button class="seg active" data-act="mode:pro" id="segPro">专业模式</button>
+        <button class="seg" data-act="mode:novice" id="segNovice">新手模式</button>
+      </span>
+    </div>
+    <div class="topbar-right">
+      <button data-act="open:taskcenter" data-tip="任务队列与历史">任务 <span id="badgeQueue" class="badge hidden">0</span></button>
+      <button class="bell" data-act="open:bell" data-tip="通知">🔔<span id="bellDot" class="dot hidden"></span></button>
+      <button data-act="open:export" data-tip="导出某次任务报告">导出</button>
+      <button data-act="open:settings" data-tip="模型/引擎">⚙ 设置</button>
+    </div>
+  </header>
+
+  <div id="guideBar" class="guidebar hidden">
+    <span class="muted">主线：</span>
+    <span class="step"><span class="n">1</span>建分类树</span><span class="arrow">→</span>
+    <span class="step"><span class="n">2</span>生成</span><span class="arrow">→</span>
+    <span class="step"><span class="n">3</span>看脑图</span><span class="arrow">→</span>
+    <span class="step"><span class="n">4</span>原文出处</span><span class="arrow">→</span>
+    <span class="step"><span class="n">5</span>导出</span>
+    <span style="flex:1"></span>
+    <button class="ghost" data-act="guide:tour" style="padding:3px 10px;font-size:12px">▶ 分步引导</button>
+  </div>
+
+  <section class="dashboard">
+    <div class="dash-head">
+      <span>最近 3 次任务（标注：所属节点 · 该节点第 N 次 · 文献数）</span>
+      <button class="ghost" data-act="open:history" style="padding:2px 8px;font-size:12px">查看全部历史 →</button>
+    </div>
+    <div id="dashCards" class="dash-cards"></div>
+  </section>
+
+  <div id="taskBar" class="taskbar hidden">
+    <span id="taskBarLabel">准备中…</span>
+    <div class="progress"><i id="taskBarProg"></i></div>
+    <span id="taskBarEta" class="muted">ETA --</span>
+    <button class="ghost" data-act="open:taskcenter" style="padding:2px 8px;font-size:12px">详情</button>
+  </div>
+
+  <main class="grid">
+    <aside class="panel library">
+      <div class="panel-head">文献库 <span class="muted">分类树</span></div>
+      <div class="tree-head">
+        <button data-act="tree:addroot">+ 方向</button>
+        <button data-act="tree:addchild">+ 子类</button>
+        <button class="primary" data-act="open:import">+ 导入</button>
+      </div>
+      <div id="treeBody"></div>
+      <div class="tree-foot" id="treeFoot"></div>
+    </aside>
+
+    <section class="panel stream">
+      <div class="map-head" id="mapTitle"></div>
+      <div id="mapScroll"></div>
+      <div id="mapDetail"></div>
+    </section>
+
+    <aside class="panel reader">
+      <div class="panel-head">原文出处</div>
+      <div id="readerBody" class="reader-body">
+        <div class="muted">点击图中缺口/选题下的证据，右侧定位并高亮原文；点文章标题可在新标签打开全文。</div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+<div id="sysRoot"></div>
+<div id="spotlight"><div class="spot-box" id="spotBox"></div></div>
+
+<script>
+"use strict";
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------------- API ---------------- */
+async function api(path,opts){
+  const r=await fetch(path,opts);
+  if(!r.ok){
+    let m="HTTP "+r.status;
+    try{const j=await r.json();m=j.detail||j.message||m;}catch(_){}
+    throw new Error(m);
+  }
+  const ct=r.headers.get("content-type")||"";
+  return ct.includes("application/json")?r.json():r.text();
+}
+const postJSON=(p,b,opts)=>api(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b||{}),...(opts||{})});
+
+/* ---------------- state ---------------- */
+const state={
+  mode:"pro", selectedNode:null, mmSel:null, expanded:{}, running:false,
+  model:"offline", notif:{enabled:true,sound:true,system:true},
+  reviews:{}, reader:{list:[],idx:0}, importTarget:null, banner:null, _picked:null,
+};
+let cats=[];          // {id,parent,name,runIndex,taskStatus}
+let docs=[];          // {id,catId,title,lang,status,size,err}
+let tasks=[];         // dashboard rows normalized {id,nodeId,...}
+const nodeResults={}; // nodeId -> {taskId,gaps,topics} | null
+let snapshots=[];     // normalized snapshot list
+
+/* ---------------- helpers ---------------- */
+function catById(id){return cats.find(c=>c.id===id)||null;}
+function docById(id){return docs.find(d=>d.id===id)||{id,title:"（未知文献）",lang:"",status:"",size:""};}
+function normStatus(s){s=s||"";if(s.startsWith("成功"))return"成功";if(s.includes("失败"))return"失败";if(s==="仅元数据")return"仅元数据";if(s==="解析中")return"解析中";return"待解析";}
+function statusClass(s){return s==="成功"?"ok":(s==="待解析"||s==="仅元数据")?"wait":s==="解析中"?"run":"fail";}
+function sizeStr(n){n=n||0;if(!n)return"—";if(n<1024)return n+" B";if(n<1048576)return Math.round(n/1024)+" KB";return (n/1048576).toFixed(1)+" MB";}
+function descCats(id){const out=[id];let more=true;while(more){more=false;cats.forEach(c=>{if(c.parent&&out.includes(c.parent)&&!out.includes(c.id)){out.push(c.id);more=true;}});}return out;}
+function nodeDocs(id){const set=new Set(descCats(id));return docs.filter(d=>set.has(d.catId));}
+function nodeParsed(id){return nodeDocs(id).filter(d=>d.status==="成功").length;}
+function tasksForNode(id){return tasks.filter(t=>t.nodeId===id);}
+function curRes(){return nodeResults[state.selectedNode]||null;}
+function findObj(type,id){const r=curRes();if(!r)return null;return (type==="gap"?r.gaps:r.topics).find(o=>o.id===id)||null;}
+function reviewOf(type,id){return state.reviews[id]||null;}
+function rvClass(d){return d==="有效"?"rv-ok":d==="无效"?"rv-no":"rv-mid";}
+function reviewTitle(rv){return rv?("已评："+rv.decision+" · ★"+rv.score+(rv.comment?" · 评价："+rv.comment:"")):"";}
+function evTitle(ev){return ev.docTitle||docById(ev.docId).title;}
+
+function toast(msg,type){const t=document.createElement("div");t.className="toast"+(type==="err"?" err":type==="warn"?" warn":"");t.textContent=msg;$("#toastRoot").appendChild(t);setTimeout(()=>{t.style.opacity="0";t.style.transition=".3s";setTimeout(()=>t.remove(),300)},2600);}
+function systemNotify(title,small,onclick){
+  if(!state.notif.enabled)return;
+  if(!state.notif.system){toast(title);return;}
+  const n=document.createElement("div");n.className="sysnotif";
+  n.innerHTML='<div class="sn-title">🔔 '+esc(title)+'<span>✕</span></div><div class="sn-small">'+esc(small)+'</div>';
+  n.onclick=()=>{n.remove();onclick&&onclick();};
+  $("#sysRoot").appendChild(n);setTimeout(()=>{if(n.parentNode)n.remove();},8000);
+}
+function openModal(html,opts={}){
+  const root=$("#modalRoot");
+  const wrap=document.createElement("div");wrap.className="overlay";
+  wrap.innerHTML='<div class="modal'+(opts.wide?" wide":"")+'">'+html+'</div>';
+  wrap.addEventListener("click",e=>{if(e.target===wrap)closeModal();});
+  root.innerHTML="";root.appendChild(wrap);root.style.pointerEvents="auto";
+}
+function closeModal(){$("#modalRoot").innerHTML="";$("#modalRoot").style.pointerEvents="none";}
+function showProgress(title){
+  const root=$("#modalRoot");
+  root.innerHTML='<div class="overlay"><div class="modal" style="width:440px;max-width:92vw">'+
+    '<div class="modal-head">'+esc(title)+'<button class="ghost" id="progCancel">中断退出</button></div>'+
+    '<div class="modal-body">'+
+      '<div id="progText" class="muted" style="font-size:12px;min-height:18px">准备…</div>'+
+      '<div style="background:var(--panel2);height:8px;border-radius:6px;overflow:hidden;margin:10px 0"><div id="progBar" style="height:100%;width:0;background:var(--accent);transition:width .2s"></div></div>'+
+      '<div id="progPct" class="muted" style="font-size:11px;text-align:right">0%</div>'+
+    '</div></div>';
+  root.style.pointerEvents="auto";
+  return {
+    set(p,txt){const b=$("#progBar"),pc=$("#progPct"),tt=$("#progText");const v=Math.max(0,Math.min(100,p));if(b)b.style.width=v+"%";if(pc)pc.textContent=Math.round(v)+"%";if(tt&&txt!=null)tt.textContent=txt;},
+    onCancel(fn){const c=$("#progCancel");if(c)c.onclick=fn;},
+    close(){root.innerHTML="";root.style.pointerEvents="none";}
+  };
+}
+function fmtDur(ms){const s=Math.round((ms||0)/1000);const m=Math.floor(s/60);return (m?m+" 分 ":"")+(s%60)+" 秒";}
+function curve(x1,y1,x2,y2){const mx=(x1+x2)/2;return 'M'+x1+','+y1+' C'+mx+','+y1+' '+mx+','+y2+' '+x2+','+y2;}
+function download(url){const a=document.createElement("a");a.href=url;a.download="";document.body.appendChild(a);a.click();a.remove();}
+
+/* ---------------- data loaders ---------------- */
+async function loadDocs(catId){
+  const r=await api("/api/documents?category_id="+encodeURIComponent(catId));
+  const mapped=r.documents.map(d=>({id:d.id,catId,title:d.title,lang:d.lang||"未知",status:normStatus(d.parseStatus),size:sizeStr(d.size),err:d.parseError}));
+  docs=docs.filter(d=>d.catId!==catId).concat(mapped);
+}
+async function loadCategories(){
+  const r=await api("/api/categories");
+  cats=r.flat.map(n=>({id:n.id,parent:n.parentId,name:n.name,runIndex:n.runIndex,taskStatus:n.taskStatus}));
+  await Promise.all(cats.map(c=>loadDocs(c.id)));
+  if(!state.selectedNode&&cats.length)state.selectedNode=cats[0].id;
+  cats.forEach(c=>{if(!(c.id in state.expanded))state.expanded[c.id]=true;});
+}
+async function loadDashboard(){
+  const r=await api("/api/dashboard?n=50");
+  tasks=r.recent.map(t=>({id:t.taskId,nodeId:t.categoryId,name:t.name,runIndex:t.runIndex,started:t.startedAt,finished:t.finishedAt,duration:fmtDur(t.durationMs),docCount:t.docCount,gapCount:t.gapCount,topicCount:t.topicCount,validRate:t.validRate,status:t.status}));
+}
+async function loadSnapshots(){
+  const r=await api("/api/audit/snapshots");
+  snapshots=r.snapshots;
+}
+function ingestResults(catId,r){
+  if(!r||!r.task){nodeResults[catId]=null;return null;}
+  nodeResults[catId]={
+    taskId:r.task.id,
+    gaps:r.gaps.map(g=>({id:g.id,dim:g.dimension,desc:g.description,coverage:g.coverage,consistency:g.consistency,confidence:g.confidence,inference:g.inference,note:g.note,evidence:g.evidence})),
+    topics:r.topics.map(t=>({id:t.id,stmt:t.titleZh||t.statement,titleZh:t.titleZh||t.statement,titleEn:t.titleEn||"",rq:t.researchQuestion||"",gaps:t.sourceGapIds,innovation:t.innovation,feas:{"数据":t.feasibility.data,"算力":t.feasibility.compute,"方法":t.feasibility.method,"周期":t.feasibility.cycle},evidence:t.evidence}))
+  };
+  return r.task.id;
+}
+async function loadResultsByNode(catId){
+  const r=await api("/api/results?category_id="+encodeURIComponent(catId));
+  const tid=ingestResults(catId,r);
+  if(tid)await loadReviews(tid);
+  return tid;
+}
+async function loadResultsByTask(catId,taskId){
+  const r=await api("/api/results/"+taskId);
+  const tid=ingestResults(catId,r);
+  if(tid)await loadReviews(tid);
+  return tid;
+}
+async function loadReviews(taskId){
+  const r=await api("/api/reviews?task_id="+taskId);
+  Object.assign(state.reviews,r.reviews||{});
+}
+
+/* ---------------- render ---------------- */
+function renderTopbar(){
+  $("#segPro").classList.toggle("active",state.mode==="pro");
+  $("#segNovice").classList.toggle("active",state.mode==="novice");
+  $("#guideBar").classList.toggle("hidden",state.mode!=="novice");
+}
+function renderDashboard(){
+  const box=$("#dashCards");box.innerHTML="";
+  const recent=tasks.slice(0,3);
+  for(let i=0;i<3;i++){
+    const t=recent[i];
+    if(!t){box.insertAdjacentHTML("beforeend",'<div class="dash-empty">第 '+(i+1)+' 近任务（暂无）<br><span class="muted">历史共 '+tasks.length+' 条，点「查看全部历史」</span></div>');continue;}
+    const stCls=t.status==="完成"?"chip conf-高":t.status==="部分完成"?"chip conf-中":"chip conf-低";
+    box.insertAdjacentHTML("beforeend",
+      '<div class="dash-card">'+
+        '<div class="dc-top"><span class="dc-name" title="'+esc(t.name)+'">'+esc(t.name)+'</span><span class="'+stCls+'">'+esc(t.status)+'</span></div>'+
+        '<div class="dc-meta">第 <b style="color:var(--accent)">'+t.runIndex+'</b> 次 · '+esc(t.started||"")+' → '+esc(t.finished||"")+' · 耗时 '+esc(t.duration)+'</div>'+
+        '<div class="dc-stats"><span>文献 <b>'+t.docCount+'</b></span><span>缺口 <b>'+t.gapCount+'</b></span><span>选题 <b>'+t.topicCount+'</b></span><span>有效率 <b>'+(t.validRate||"—")+'</b></span></div>'+
+        '<div class="dc-acts">'+
+          '<button data-act="dash:view" data-task="'+t.id+'">查看结果</button>'+
+          '<button data-act="dash:export" data-task="'+t.id+'">导出</button>'+
+          '<button data-act="dash:trace" data-task="'+t.id+'">回看轨迹</button>'+
+          '<button data-act="dash:rerun" data-task="'+t.id+'">重跑</button>'+
+        '</div>'+
+      '</div>');
+  }
+}
+function treeHTML(parentId,depth){
+  let h="";
+  cats.filter(c=>c.parent===parentId).forEach(c=>{
+    const exp=state.expanded[c.id];
+    const hasChild=cats.some(x=>x.parent===c.id)||docs.some(d=>d.catId===c.id);
+    const dc=nodeDocs(c.id).length;
+    const rc=tasksForNode(c.id).length;
+    const pend=nodeDocs(c.id).filter(d=>d.status==="待解析").length;
+    h+='<div class="tr-row cat'+(state.selectedNode===c.id?' sel':'')+'" style="padding-left:'+(8+depth*14)+'px" data-act="tree:select" data-id="'+c.id+'">'+
+        '<span class="tr-tog" data-act="tree:toggle" data-id="'+c.id+'">'+(hasChild?(exp?'▾':'▸'):'·')+'</span>'+
+        '<span class="tr-name">📁 '+esc(c.name)+'</span>'+
+        '<span class="tr-meta">'+dc+'篇'+(rc?' · 已跑'+rc+'次':'')+'</span>'+
+        (pend?'<button class="tr-parse" data-act="parse:node" data-id="'+c.id+'" title="批量解析本节点（含子类）下待解析的文献">一键解析 '+pend+'</button>':'')+
+        '</div>';
+    if(exp){
+      h+=treeHTML(c.id,depth+1);
+      docs.filter(d=>d.catId===c.id).forEach(d=>{
+        let retry="";
+        if(d.status==="失败")retry='<button data-act="doc:parse" data-id="'+d.id+'">重试</button><button data-act="doc:del" data-id="'+d.id+'" title="移除该解析失败文献">移除</button>';
+        else if(d.status==="待解析")retry='<button data-act="doc:parse" data-id="'+d.id+'">解析</button>';
+        h+='<div class="tr-row doc" data-doc="'+d.id+'" title="双击在新标签打开全文" style="padding-left:'+(8+(depth+1)*14)+'px;cursor:pointer">'+
+            '<span class="st '+statusClass(d.status)+'">'+esc(d.status)+'</span>'+
+            '<span class="tr-name" title="'+esc(d.title)+'">'+esc(d.title)+'</span>'+
+            '<span class="tr-docsub">'+esc(d.lang)+' · '+esc(d.size)+' '+retry+'</span></div>';
+      });
+    }
+  });
+  return h;
+}
+function renderTree(){
+  $("#treeBody").innerHTML=treeHTML(null,0);
+  const node=catById(state.selectedNode);const p=nodeParsed(state.selectedNode);const can=p>=2;
+  $("#treeFoot").innerHTML='<button class="primary" data-act="node:generate" style="width:100%" '+(can?'':'disabled')+'>▶ 对「'+esc(node?node.name:'—')+'」生成缺口与选题</button>'+
+    '<div class="muted" style="font-size:11px;margin-top:6px">该节点：'+nodeDocs(state.selectedNode).length+' 篇 · 可解析 '+p+' 篇'+(can?'':'（至少 2 篇）')+'</div>';
+}
+function renderMap(){
+  const wrap=$("#mapScroll");
+  const node=catById(state.selectedNode);
+  $("#mapTitle").innerHTML=node?('📁 '+esc(node.name)+' <span class="muted">· '+nodeDocs(node.id).length+' 篇 · 可解析 '+nodeParsed(node.id)+' 篇</span>'):'';
+  const res=curRes();
+  if(!res){wrap.innerHTML='<div class="empty"><div><div class="big">🧭</div><div>该节点尚无结果。<br>点左栏底部「▶ 生成缺口与选题」。</div></div></div>';$("#mapDetail").innerHTML="";return;}
+  const gaps=res.gaps,topics=res.topics;
+  const NW=120,NH=60,GW=200,GH=80,TW=190,TH=54,vG=16;
+  const gx=176,tx=432,totalW=tx+TW+16;
+  const gapsH=gaps.length*GH+Math.max(0,gaps.length-1)*vG;
+  const topsH=topics.length*TH+Math.max(0,topics.length-1)*vG;
+  const H=Math.max(gapsH,topsH,NH,150)+40;const cy=H/2;
+  const gY=gaps.map((g,i)=>(H-gapsH)/2+i*(GH+vG)+GH/2);
+  const tY=topics.map((t,i)=>(H-topsH)/2+i*(TH+vG)+TH/2);
+  const gIdx={};gaps.forEach((g,i)=>gIdx[g.id]=i);
+  let paths="";
+  gaps.forEach((g,i)=>{paths+='<path d="'+curve(16+NW,cy,gx,gY[i])+'" class="mln"/>';});
+  topics.forEach((t,j)=>{(t.gaps||[]).forEach(gid=>{const gi=gIdx[gid];if(gi==null)return;paths+='<path d="'+curve(gx+GW,gY[gi],tx,tY[j])+'" class="mln"/>';});});
+  const sel=state.mmSel;
+  let boxes='<div class="mm-node" style="left:16px;top:'+(cy-NH/2)+'px;width:'+NW+'px;height:'+NH+'px">'+esc(node?node.name:'')+'</div>';
+  gaps.forEach((g,i)=>{
+    const cls=sel&&sel.type==="gap"&&sel.id===g.id?" sel":"";
+    const rv=reviewOf("gap",g.id);
+    const ttl=rv?(' title="'+esc(reviewTitle(rv))+'"'):'';
+    const rvb=rv?(' · <span class="rs-badge '+rvClass(rv.decision)+'">✓'+esc(rv.decision)+' ★'+rv.score+'</span>'):'';
+    boxes+='<div class="mm-gap'+cls+'"'+ttl+' style="left:'+gx+'px;top:'+(gY[i]-GH/2)+'px;width:'+GW+'px;height:'+GH+'px" data-act="mm:gap" data-id="'+g.id+'">'+
+      '<div class="mg-top"><b>G'+(i+1)+'</b><span class="chip">'+esc(g.dim)+'</span><span class="chip conf-'+g.confidence+'">置信度'+esc(g.confidence)+'</span></div>'+
+      '<div class="mg-desc">'+esc(g.desc)+'</div>'+
+      '<div class="mg-sub">覆盖 '+g.coverage+' · 一致性 '+esc(g.consistency)+(g.inference?' · 推断':'')+rvb+'</div></div>';
+  });
+  topics.forEach((t,j)=>{
+    const cls=sel&&sel.type==="topic"&&sel.id===t.id?" sel":"";
+    const srcLbl=(t.gaps||[]).map(gid=>{const gi=gIdx[gid];return gi!=null?('G'+(gi+1)):gid;}).join('、');
+    const rv=reviewOf("topic",t.id);
+    const ttl=rv?(' title="'+esc(reviewTitle(rv))+'"'):'';
+    const rvb=rv?(' · <span class="rs-badge '+rvClass(rv.decision)+'">✓'+esc(rv.decision)+' ★'+rv.score+'</span>'):'';
+    boxes+='<div class="mm-topic'+cls+'"'+ttl+' style="left:'+tx+'px;top:'+(tY[j]-TH/2)+'px;width:'+TW+'px;height:'+TH+'px" data-act="mm:topic" data-id="'+t.id+'">'+
+      '<div class="mt-desc">'+esc(t.stmt)+'</div>'+
+      '<div class="mt-src">来源 '+esc(srcLbl)+rvb+'</div></div>';
+  });
+  const b=state.banner&&state.banner.nodeId===state.selectedNode?state.banner:null;
+  const bannerHTML=b?('<div class="run-done">✅ 本次（第 <b>'+b.runIndex+'</b> 次）已完成：缺口 <b>'+b.gaps+'</b> 条 · 选题 <b>'+b.topics+'</b> 个</div>'):'';
+  wrap.innerHTML=bannerHTML+'<div class="map-canvas" style="width:'+totalW+'px;height:'+H+'px"><svg width="'+totalW+'" height="'+H+'">'+paths+'</svg>'+boxes+'</div>';
+}
+function renderDetail(){
+  const box=$("#mapDetail");const res=curRes();const sel=state.mmSel;
+  if(!res||!sel){box.innerHTML='<div class="muted" style="padding:8px">点击上方图中「缺口」或「选题」查看证据与评判。</div>';return;}
+  const obj=findObj(sel.type,sel.id);
+  if(!obj){box.innerHTML="";return;}
+  const rv=reviewOf(sel.type,sel.id);
+  const revLine=rv?('<span class="reviewed" style="color:'+(rv.decision==="有效"?"#5fd17a":rv.decision==="无效"?"#ff7b72":"#e3b341")+'">已评：'+esc(rv.decision)+(rv.score?" · ★"+rv.score:"")+(rv.comment?" · “"+esc(rv.comment)+"”":"")+'</span>'):"";
+  let head="",desc="";
+  if(sel.type==="gap"){
+    const gi=res.gaps.indexOf(obj)+1;
+    head='<b>缺口 G'+gi+'</b> <span class="chip">'+esc(obj.dim)+'</span> <span class="chip conf-'+obj.confidence+'">置信度 '+esc(obj.confidence)+'</span> <span class="badge-strong">覆盖 <b>'+obj.coverage+'</b> 篇 · 一致性 <b>'+esc(obj.consistency)+'</b></span>'+(obj.inference?' <span class="chip infer">推断·不计入有效</span>':'');
+    desc=esc(obj.desc)+(obj.note?'<div class="muted" style="font-size:11px;margin-top:4px">'+esc(obj.note)+'</div>':'');
+  }else{
+    head='<b>选题</b> <span class="chip">'+esc((obj.gaps||[]).join('、'))+'</span>';
+    desc='<div style="font-weight:600">《'+esc(obj.titleZh)+'》</div>'+
+      (obj.titleEn?'<div class="muted" style="font-style:italic;font-size:12px;margin:2px 0">'+esc(obj.titleEn)+'</div>':'')+
+      (obj.rq?'<div style="margin-top:4px">研究问题：'+esc(obj.rq)+'</div>':'')+
+      '<div class="chips" style="margin-top:6px"><span class="chip">'+esc(obj.innovation)+'</span>'+Object.entries(obj.feas||{}).map(([k,v])=>'<span class="chip">'+esc(k)+'：'+esc(v)+'</span>').join('')+'</div>';
+  }
+  const evs=(obj.evidence||[]).map((ev,i)=>'<button class="ev-link" data-act="ev" data-type="'+sel.type+'" data-id="'+obj.id+'" data-eidx="'+i+'"><span class="pg">'+esc(evTitle(ev).slice(0,12))+'… p.'+ev.page+'</span><span>'+esc(ev.quote)+'</span></button>').join('');
+  box.innerHTML='<div class="det-head">'+head+'</div><div class="det-desc">'+desc+'</div>'+
+    '<div class="det-acts"><button data-act="review" data-type="'+sel.type+'" data-id="'+obj.id+'">审阅评判</button>'+revLine+'</div>'+
+    '<div class="det-ev">'+evs+'</div>';
+}
+function renderReader(){
+  const box=$("#readerBody");const {list,idx}=state.reader;
+  if(!list.length){box.innerHTML='<div class="muted">点击图中缺口/选题下的证据，右侧定位并高亮原文。</div>';return;}
+  const ev=list[idx];const doc=docById(ev.docId);
+  const title=ev.docTitle||doc.title;
+  const ctx=esc(ev.context||ev.quote).replace(esc(ev.quote),'<mark>'+esc(ev.quote)+'</mark>');
+  box.innerHTML='<div class="reader-page"><div class="rp-head"><button class="rp-title" data-act="doc:open" data-id="'+esc(ev.docId)+'" data-page="'+ev.page+'" data-para="'+ev.para+'" title="在新标签打开全文">'+esc(title)+' <span class="muted">↗ 全文</span></button><span>p.'+ev.page+' · 第 '+(ev.para+1)+' 段</span></div>'+ctx+'</div>'+
+    '<div class="reader-nav"><button data-act="reader:prev">← 上一处</button><span class="muted">'+(idx+1)+'/'+list.length+'</span><button data-act="reader:next">下一处 →</button></div>';
+}
+function renderAll(){renderTopbar();renderDashboard();renderTree();renderMap();renderDetail();renderReader();}
+
+/* ---------------- actions ---------------- */
+function switchMode(m){
+  state.mode=m;renderAll();
+  if(m==="novice"){startTour();return;}
+  if(state._tour){state._tour.finish();return;}
+  toast("已切换专业模式");
+}
+function selectMM(type,id){
+  state.mmSel={type,id};const obj=findObj(type,id);
+  if(obj&&obj.evidence&&obj.evidence.length){state.reader={list:obj.evidence,idx:0};}
+  renderMap();renderDetail();renderReader();
+}
+async function selectNode(id){
+  state.selectedNode=id;state.expanded[id]=true;state.mmSel=null;
+  try{
+    if(nodeResults[id]===undefined){await loadResultsByNode(id);}
+  }catch(e){toast("加载结果失败："+e.message,"err");}
+  renderAll();
+}
+async function executeRun(nodeId,taskId,runIndex){
+  state.running=true;state.banner=null;
+  const bar=$("#taskBar"),prog=$("#taskBarProg"),lbl=$("#taskBarLabel"),eta=$("#taskBarEta");
+  bar.classList.remove("hidden");$("#bellDot").classList.add("hidden");
+  $("#badgeQueue").classList.remove("hidden");$("#badgeQueue").textContent="1";
+  try{
+    let s;
+    for(;;){
+      s=await api("/api/run/"+taskId);
+      prog.style.width=(s.progress||0)+"%";
+      lbl.textContent="后台任务：["+(catById(nodeId)?catById(nodeId).name:"")+"] "+s.stage;
+      eta.textContent=s.status==="进行中"?"运行中…":"";
+      if(s.status!=="进行中")break;
+      await sleep(400);
+    }
+    if(s.status==="失败"){
+      toast("任务失败："+s.stage,"err");
+    }else{
+      await loadResultsByNode(nodeId);
+      await loadDocs(nodeId);
+      await loadDashboard();
+      const res=nodeResults[nodeId];
+      state.banner={nodeId,runIndex:s.runIndex,gaps:res?res.gaps.length:0,topics:res?res.topics.length:0};
+      state.selectedNode=nodeId;state.expanded[nodeId]=true;state.mmSel=null;
+      const g=res?res.gaps.length:0,tN=res?res.topics.length:0;
+      toast("任务完成：["+(catById(nodeId)?catById(nodeId).name:"")+"] 缺口 "+g+" 条、选题 "+tN+" 个");
+      $("#bellDot").classList.remove("hidden");
+      systemNotify("任务「"+(catById(nodeId)?catById(nodeId).name:"")+"·第"+s.runIndex+"次」已完成","缺口 "+g+" 条 · 选题 "+tN+" 个 · 耗时 "+fmtDur(s.durationMs),()=>{state.selectedNode=nodeId;state.mmSel=null;renderAll();$("#bellDot").classList.add("hidden");});
+    }
+  }catch(e){toast("运行出错："+e.message,"err");}
+  finally{
+    state.running=false;bar.classList.add("hidden");
+    $("#badgeQueue").classList.add("hidden");
+    renderAll();
+  }
+}
+async function runForNode(nodeId){
+  if(state.running){toast("已有任务在运行中","warn");return;}
+  if(nodeParsed(nodeId)<2){toast("该节点可解析文献不足（至少 2 篇）。请先导入并解析。","warn");return;}
+  if(nodeDocs(nodeId).some(d=>d.status==="失败"))toast("存在无法解析文献，将从「可定位率」分母剥离","warn");
+  try{
+    const r=await postJSON("/api/run",{category_id:nodeId});
+    await executeRun(nodeId,r.taskId,r.runIndex);
+  }catch(e){toast("启动失败："+e.message,"err");}
+}
+
+function openReview(type,id){
+  const obj=findObj(type,id);if(!obj)return;
+  const premade=reviewOf(type,id)||{};
+  const sysSug=type==="gap"?(obj.confidence==="高"?"建议判为「有效」":obj.confidence==="中"?"建议判为「有效」（需核验）":"建议「存疑」"):"选题基于来源缺口，建议「有效」并复核可行性";
+  const basis=type==="gap"?("覆盖 "+obj.coverage+" 篇、一致性 "+obj.consistency+(obj.inference?"；但为推断项":"；证据可定位")):"来源缺口 "+(obj.gaps||[]).join("/")+"，含创新点与可行性字段";
+  openModal('<div class="modal-head">审阅评判 · '+esc(type==="gap"?"缺口":"选题")+'<button class="ghost" data-act="close-modal">✕</button></div>'+
+    '<div class="modal-body">'+
+      '<div class="field"><label>系统判定建议</label><div style="font-size:13px">'+esc(sysSug)+'<br><span class="muted">依据：'+esc(basis)+'</span></div></div>'+
+      '<div class="field"><label>你的最终判定</label><div class="row">'+["有效","无效","存疑"].map(d=>'<label style="display:flex;gap:5px;align-items:center"><input type="radio" name="rv-dec" value="'+d+'" '+(premade.decision===d?"checked":"")+'> '+d+'</label>').join("")+'</div></div>'+
+      '<div class="field"><label>打分（1–5，用于后续优化）</label><input type="range" min="1" max="5" id="rvScore" value="'+(premade.score||4)+'" oninput="document.getElementById(\'rvScoreVal\').textContent=this.value"> <span id="rvScoreVal">'+(premade.score||4)+'</span></div>'+
+      '<div class="field"><label>简短评价（≤20 字）</label><textarea id="rvComment" rows="2" maxlength="20" placeholder="例：证据充分，但缺实测" oninput="document.getElementById(\'rvCommentLen\').textContent=this.value.length">'+esc(premade.comment||"")+'</textarea><div class="muted" style="font-size:11px;text-align:right"><span id="rvCommentLen">'+esc((premade.comment||"").length)+'</span>/20</div></div>'+
+      '<div class="muted" style="font-size:11px">反馈仅本地留存，供后续模型优化；本期不做训练。</div>'+
+    '</div>'+
+    '<div class="modal-foot"><button class="ghost" data-act="close-modal">取消</button><button class="primary" data-act="review:save" data-type="'+type+'" data-id="'+id+'">保存判定</button></div>');
+}
+async function saveReview(type,id){
+  const dec=$('input[name="rv-dec"]:checked');if(!dec){toast("请选择最终判定","warn");return;}
+  const score=+$("#rvScore").value;
+  const comment=$("#rvComment").value.trim().slice(0,20);
+  try{
+    await postJSON("/api/review",{target_type:type,target_id:id,decision:dec.value,score,comment});
+    state.reviews[id]={decision:dec.value,score,comment};
+    closeModal();renderMap();renderDetail();toast("已保存判定："+dec.value+"（★"+score+"）");
+  }catch(e){toast("保存失败："+e.message,"err");}
+}
+
+function openImport(){
+  state.importTarget=state.selectedNode;
+  const tn=catById(state.importTarget);
+  openModal('<div class="modal-head">导入文献<button class="ghost" data-act="close-modal">✕</button></div>'+
+    '<div class="modal-body">'+
+      '<div class="imp-target"><span>导入到：<b id="impTargetName">「'+esc(tn?tn.name:'—')+'」</b></span>'+
+        '<button data-act="import:newdir" title="在对话框内新建顶层研究方向">+ 新建方向</button>'+
+        '<button data-act="import:newsub" title="默认建在已选节点下">+ 新建子类</button></div>'+
+      '<div id="imp-newcat" class="imp-newcat hidden"><span id="imp-nc-label" class="muted"></span>'+
+        '<input id="imp-nc-name" placeholder="分类名称" style="flex:1"><button class="primary" data-act="import:newcat-save" style="padding:4px 10px;font-size:12px">创建</button><button class="ghost" data-act="import:newcat-cancel" style="padding:4px 10px;font-size:12px">取消</button></div>'+
+      '<div class="tabs2"><button class="active" data-imp="file">本地上传</button><button data-imp="meta">元数据导入</button></div>'+
+      '<div id="imp-file">'+
+        '<input type="file" id="fileInput" multiple accept=".pdf,.bib,.ris" style="display:none">'+
+        '<button data-act="import:pick">选择自备文件（PDF / BibTeX / RIS）</button>'+
+        '<div class="muted" style="font-size:12px;margin:8px 0">选择 PDF 后「导入到该节点」将保存并自动解析（≤'+50+' 篇/节点）。</div>'+
+        '<ul class="filelist" id="fileList"><li class="muted">尚未选择文件</li></ul>'+
+      '</div>'+
+      '<div id="imp-meta" class="hidden">'+
+        '<textarea id="metaText" rows="4" placeholder="粘贴 BibTeX / RIS（元数据条目无正文，仅登记）">@article{key2025,\n  title={Efficient VLM Inference},\n  author={Zhang, San},\n  year={2025}\n}</textarea>'+
+        '<div style="padding-top:8px"><button data-act="import:meta">解析并登记</button></div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="modal-foot"><button class="ghost" data-act="close-modal">关闭</button><button class="primary" data-act="import:commit">导入到该节点</button></div>');
+  const inp=$("#fileInput");
+  inp.addEventListener("change",()=>{
+    const ul=$("#fileList");ul.innerHTML="";
+    [...inp.files].forEach(f=>{ul.insertAdjacentHTML("beforeend",'<li><span>'+esc(f.name)+'</span><span class="muted">'+(f.size/1024/1024).toFixed(2)+' MB · 待解析</span></li>');});
+    if(!inp.files.length)ul.innerHTML='<li class="muted">尚未选择文件</li>';
+    state._picked=[...inp.files];
+  });
+}
+async function createCategory(name,parentId){
+  const r=await postJSON("/api/categories",{name,parent_id:parentId||null});
+  await loadCategories();
+  state.expanded[r.id]=true;if(parentId)state.expanded[parentId]=true;
+  return r.id;
+}
+function importNewCat(kind){
+  const row=$("#imp-newcat");if(!row)return;
+  const parent=kind==="sub"?(state.importTarget||null):null;
+  row.dataset.parent=parent||"";
+  $("#imp-nc-label").textContent=parent?('在「'+catById(parent).name+'」下新建子类：'):'新建顶层研究方向：';
+  row.classList.remove("hidden");
+  const inp=$("#imp-nc-name");inp.value="";if(inp.focus)inp.focus();
+}
+async function importNewCatSave(){
+  const row=$("#imp-newcat");if(!row)return;
+  const name=$("#imp-nc-name").value.trim();
+  if(!name){toast("请输入名称","warn");return;}
+  const parent=row.dataset.parent||null;
+  try{
+    const id=await createCategory(name,parent);
+    state.importTarget=id;
+    const tn=$("#impTargetName");if(tn)tn.textContent='「'+name+'」';
+    row.classList.add("hidden");renderTree();
+    toast("已创建"+(parent?"子类":"方向")+"："+name+"（导入将进入该节点）");
+  }catch(e){toast("创建失败："+e.message,"err");}
+}
+function openNewCat(parentId){
+  openModal('<div class="modal-head">新建分类<button class="ghost" data-act="close-modal">✕</button></div>'+
+    '<div class="modal-body"><div class="field"><label>分类名称</label><input id="ncName" placeholder="'+(parentId?'子分类，如：边缘部署':'研究方向，如：多模态推理效率')+'"></div>'+
+    '<div class="muted" style="font-size:12px">'+(parentId?'将建在「'+esc(catById(parentId)?catById(parentId).name:'')+'」之下':'将作为一个新的顶层研究方向')+'</div></div>'+
+    '<div class="modal-foot"><button class="ghost" data-act="close-modal">取消</button><button class="primary" data-act="newcat:save" data-parent="'+(parentId||'')+'">创建</button></div>');
+}
+async function saveNewCat(parentId){
+  const name=$("#ncName").value.trim();if(!name){toast("请输入名称","warn");return;}
+  try{
+    const id=await createCategory(name,parentId||null);
+    state.selectedNode=id;state.mmSel=null;nodeResults[id]=undefined;
+    closeModal();renderAll();toast("已创建分类："+name);
+  }catch(e){toast("创建失败："+e.message,"err");}
+}
+async function commitImport(){
+  const picked=state._picked||[];const target=state.importTarget||state.selectedNode;
+  if(!picked.length){toast("未选择文件，未新增","warn");return;}
+  const fd=new FormData();fd.append("category_id",target);
+  picked.forEach(f=>fd.append("files",f,f.name));
+  const prog=showProgress("导入文献");
+  const ac=new AbortController();
+  let aborted=false, xhr=null;
+  const abort=async()=>{
+    if(aborted)return;aborted=true;
+    try{ac.abort();}catch(_){}
+    try{if(xhr&&xhr.abort)xhr.abort();}catch(_){}
+    prog.close();toast("已中断导入","warn");
+    try{await loadDocs(target);await loadCategories();renderAll();}catch(_){}
+  };
+  prog.onCancel(abort);
+  try{
+    prog.set(3,"上传中…");
+    const upP=new Promise((resolve,reject)=>{
+      xhr=new XMLHttpRequest();
+      xhr.open("POST","/api/documents/upload");
+      xhr.upload.onprogress=e=>{if(e.lengthComputable)prog.set(3+(e.loaded/e.total)*52,"上传中 "+Math.round(e.loaded/e.total*100)+"%");};
+      xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300){try{resolve(JSON.parse(xhr.responseText||"{}"));}catch(err){reject(new Error("响应解析失败"));}}else{reject(new Error("上传失败 HTTP "+xhr.status));}};
+      xhr.onerror=()=>reject(new Error("网络错误"));
+      xhr.onabort=()=>reject(new DOMException("aborted","AbortError"));
+      xhr.send(fd);
+    });
+    const r=await upP;
+    if(aborted)return;
+    if(r.created&&r.created.length){
+      prog.set(58,"解析中（"+r.created.length+" 篇）…");
+      let p=58;const tmr=setInterval(()=>{if(p<90){p+=3;prog.set(p,"解析中…");}},300);
+      try{await postJSON("/api/documents/parse-batch",{category_id:target},{signal:ac.signal});}
+      finally{clearInterval(tmr);}
+      if(aborted)return;
+      prog.set(96,"整理结果…");
+    }
+    await loadCategories();
+    state._picked=null;state.expanded[target]=true;state.selectedNode=target;
+    prog.set(100,"完成");
+    await sleep(220);
+    prog.close();renderAll();
+    let msg="已导入 "+((r.created&&r.created.length)||0)+" 个文件到「"+(catById(target)?catById(target).name:"")+"」并解析";
+    if(r.skipped&&r.skipped.length)msg+="（跳过重复 "+r.skipped.length+"）";
+    toast(msg);
+  }catch(e){
+    if(aborted)return;
+    prog.close();
+    toast("导入失败："+e.message,"err");
+    try{await loadCategories();renderAll();}catch(_){}
+  }
+}
+async function metaImport(){
+  const txt=$("#metaText").value.trim();if(!txt){toast("请粘贴 BibTeX / RIS","warn");return;}
+  const target=state.importTarget||state.selectedNode;
+  try{
+    const r=await postJSON("/api/documents/meta",{category_id:target,text:txt});
+    await loadCategories();renderAll();
+    toast("已从元数据登记 "+r.created.length+" 条（仅元数据，无正文）");
+  }catch(e){toast("导入失败："+e.message,"err");}
+}
+
+function openSettings(){
+  const isOllama=state.model==="ollama";
+  openModal('<div class="modal-head">设置<button class="ghost" data-act="close-modal">✕</button></div>'+
+    '<div class="modal-body">'+
+      '<div class="set-row"><span>生成引擎</span><select id="setModel"><option value="offline"'+(!isOllama?" selected":"")+'>离线确定性引擎 · 默认</option><option value="ollama"'+(isOllama?" selected":"")+'>本地 Ollama（Qwen2.5-7B）· 可选</option></select></div>'+
+      '<div class="muted" style="font-size:12px">离线引擎开箱即用、可断网；Ollama 适配缝需本机已安装模型，缺失自动回退离线。</div>'+
+      '<div class="set-row"><span>任务完成提醒</span><label><input type="checkbox" id="setNotif" '+(state.notif.enabled?"checked":"")+'> 开启</label></div>'+
+      '<div class="set-row"><span>系统通知（页内浮层）</span><label><input type="checkbox" id="setSys" '+(state.notif.system?"checked":"")+'> 使用系统通知</label></div>'+
+      '<div class="set-row"><span>算力自检</span><button data-act="set:check">检测本机</button></div>'+
+    '</div>'+
+    '<div class="modal-foot"><button class="ghost" data-act="close-modal">关闭</button><button class="primary" data-act="set:save">保存</button></div>');
+}
+function saveSettings(){
+  state.model=$("#setModel").value;
+  state.notif.enabled=$("#setNotif").checked;state.notif.system=$("#setSys").checked;
+  closeModal();toast("设置已保存（引擎切换在下次启动时经环境变量 RGW_PROVIDER 生效）");
+}
+async function modelSelfCheck(){
+  try{const h=await api("/api/health");
+    systemNotify("算力自检","磁盘可用 "+h.diskFreeGB+" GB · 引擎 "+h.provider+" · Ollama "+(h.providers.ollama?"可用":"未检测到")+"。默认 7B(Q4) 档。",null);
+  }catch(e){toast("自检失败："+e.message,"err");}
+}
+
+/* export */
+async function previewReport(tid){
+  const pre=$("#expPrev");if(!pre)return;
+  pre.textContent="加载中…";
+  try{const md=await api("/api/export/"+tid+"/md");pre.textContent=md.slice(0,700)+(md.length>700?"…":"");}
+  catch(e){pre.textContent="预览失败："+e.message;}
+}
+function openExport(preselId){
+  if(!tasks.length){toast("暂无已完成任务可导出","warn");return;}
+  const opts=tasks.map(t=>'<label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="radio" name="expTask" value="'+t.id+'" '+(t.id===preselId?"checked":"")+'> '+esc(t.name)+' · 第'+t.runIndex+'次 · '+esc(t.finished||"")+' · '+esc(t.status)+'</label>').join('');
+  const firstId=preselId||tasks[0].id;
+  openModal('<div class="modal-head">导出报告 · 选择要导出的任务<button class="ghost" data-act="close-modal">✕</button></div>'+
+    '<div class="modal-body">'+
+      '<div class="field"><label>选择任务（节点 + 第 N 次）</label><div class="row" style="flex-direction:column;gap:6px">'+opts+'</div></div>'+
+      '<div class="field"><label>格式</label><div class="row">'+
+        '<label><input type="radio" name="expfmt" value="md" checked> Markdown</label>'+
+        '<label><input type="radio" name="expfmt" value="doc"> Word (.docx)</label>'+
+        '<label><input type="radio" name="expfmt" value="pdf"> PDF（打印）</label>'+
+      '</div></div>'+
+      '<div class="muted" style="font-size:12px">报告结构：概览 → 缺口清单 → 选题论证 → 引用文献对照表（贴合开题）。</div>'+
+      '<div class="field"><label>预览（节选）</label><pre id="expPrev" style="white-space:pre-wrap;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;max-height:180px;overflow:auto"></pre></div>'+
+    '</div>'+
+    '<div class="modal-foot"><button class="ghost" data-act="close-modal">取消</button><button class="primary" data-act="export:do">生成并下载</button></div>');
+  previewReport(firstId);
+}
+async function doExport(){
+  const tid=($('input[name="expTask"]:checked')||{}).value;const fmt=$('input[name="expfmt"]:checked').value;
+  if(!tid){toast("请选择任务","warn");return;}
+  try{
+    if(fmt==="md"){download("/api/export/"+tid+"/md");closeModal();toast("已开始下载 Markdown");}
+    else if(fmt==="doc"){download("/api/export/"+tid+"/docx");closeModal();toast("已开始下载 Word(.docx)");}
+    else{
+      const txt=await api("/api/export/"+tid+"/md");
+      const w=window.open("","_blank");if(!w){toast("请允许弹出窗口以导出 PDF","warn");return;}
+      w.document.write('<meta charset="utf-8"><title>报告</title><pre style="white-space:pre-wrap;font-family:sans-serif;padding:24px;line-height:1.7">'+esc(txt)+'</pre>');
+      w.document.close();w.focus();w.print();closeModal();toast("已打开打印视图，请选择「另存为 PDF」");
+    }
+  }catch(e){toast("导出失败："+e.message,"err");}
+}
+
+function openTaskCenter(){
+  const rows=tasks.map(t=>{
+    const retry=t.status!=="完成";
+    return '<li style="list-style:none"><div class="dc-top" style="display:flex;justify-content:space-between"><span>'+esc(t.name)+' · 第'+t.runIndex+'次 · '+esc(t.status)+'</span><span class="muted" style="font-size:11px">'+esc(t.finished||"")+'</span></div>'+
+      '<div class="tr-docsub" style="display:flex;gap:10px;font-size:11.5px;color:var(--muted)">文献 '+t.docCount+' · 缺口 '+t.gapCount+' · 选题 '+t.topicCount+' · 耗时 '+esc(t.duration)+(retry?' · <span style="color:#e3b341">含失败项，可重试</span> ':' ')+(retry?'<button data-act="dash:rerun" data-task="'+t.id+'" style="padding:1px 6px;font-size:11px">重试</button>':'')+'</div></li>';
+  }).join("") || '<li class="muted" style="list-style:none">暂无历史任务</li>';
+  openModal('<div class="modal-head">任务中心 · 队列与历史<button class="ghost" data-act="close-modal">✕</button></div>'+
+    '<div class="modal-body">'+
+      '<div class="set-row"><span>当前队列</span><span class="muted">'+(state.running?"1 个运行中":"空闲")+'</span></div>'+
+      '<ul style="display:flex;flex-direction:column;gap:10px;margin:0;padding:0">'+rows+'</ul>'+
+      '<div class="muted" style="font-size:11px">重试将以相同参数重跑，生成「该节点第 N+1 次」新任务并留档。</div>'+
+    '</div>'+
+    '<div class="modal-foot"><button class="ghost" data-act="close-modal">关闭</button></div>',{wide:true});
+}
+async function openTrajectory(taskId){
+  const t=tasks.find(x=>x.id===taskId);if(!t)return;
+  if(!snapshots.length){try{await loadSnapshots();}catch(_){}}
+  let s=snapshots.find(x=>x.taskId===taskId)||{};
+  let full=s;
+  if(s.id){try{full=await api("/api/audit/snapshots/"+s.id);}catch(_){}}
+  const ev=full.evidence||{};
+  const stages=(full.stages||[]).map((x,i)=>'<span class="chip">'+esc(x)+'</span>').join(' › ');
+  const gapRows=(full.gaps||[]).map(g=>'<div style="font-size:12px;padding:3px 0">· ['+esc(g.dimension)+'] '+esc((g.description||"").slice(0,60))+
+      ' <span class="muted">覆盖'+g.coverage+' · 证据'+g.evidenceCount+'篇'+(g.inference?' · 推断':'')+'</span></div>').join('');
+  openModal('<div class="modal-head">运行轨迹快照 · 只读回看<button class="ghost" data-act="close-modal">✕</button></div>'+
+    '<div class="modal-body">'+
+      '<div class="kv"><span class="k">节点</span><span>'+esc(t.name)+' · 第'+(full.runIndex||t.runIndex)+'次</span>'+
+        '<span class="k">引擎</span><span>'+esc(full.provider||"offline")+'</span>'+
+        '<span class="k">模型</span><span>'+esc(full.model||"deterministic-offline")+'</span>'+
+        '<span class="k">参数</span><span>'+esc(full.params||"—")+'</span>'+
+        '<span class="k">随机种子</span><span>'+(full.seed==null?"—":full.seed)+'</span>'+
+        '<span class="k">时间戳</span><span>'+esc(full.createdAt||t.finished||"")+'</span>'+
+        '<span class="k">阶段</span><span>'+(stages||"—")+'</span>'+
+        '<span class="k">产出</span><span>缺口 '+(full.gapCount==null?t.gapCount:full.gapCount)+' · 选题 '+(full.topicCount==null?t.topicCount:full.topicCount)+'</span>'+
+        '<span class="k">证据</span><span>缺口证据 '+esc(ev.adoptedGapEvidence==null?"—":ev.adoptedGapEvidence)+' 条 · 选题证据 '+esc(ev.adoptedTopicEvidence==null?"—":ev.adoptedTopicEvidence)+' 条 · 引用文献 '+esc((ev.referencedDocIds||[]).length)+' 篇</span></div>'+
+      (gapRows?'<div style="margin-top:8px">'+gapRows+'</div>':'')+
+      '<div class="muted" style="font-size:11px;margin-top:6px">快照只读，不回改历史结果。</div>'+
+    '</div>'+
+    '<div class="modal-foot"><button class="ghost" data-act="close-modal">关闭</button><button class="ghost" data-act="trace:md" data-task="'+t.id+'">导出 Markdown</button><button class="ghost" data-act="trace:docx" data-task="'+t.id+'">导出 Word</button><button class="primary" data-act="trace:rerun" data-task="'+t.id+'">以相同参数/种子重跑</button></div>');
+}
+function openBell(){$("#bellDot").classList.add("hidden");openTaskCenter();}
+
+async function viewTask(tid){
+  const t=tasks.find(x=>x.id===tid);if(!t)return;
+  try{
+    state.selectedNode=t.nodeId;state.mmSel=null;state.expanded[t.nodeId]=true;nodeResults[t.nodeId]=undefined;
+    await loadResultsByTask(t.nodeId,tid);
+    renderAll();toast("已载入「"+t.name+"·第"+t.runIndex+"次」结果");
+  }catch(e){toast("载入失败："+e.message,"err");}
+}
+async function rerunTask(tid){
+  const t=tasks.find(x=>x.id===tid);if(!t)return;
+  if(state.running){toast("已有任务在运行中","warn");return;}
+  closeModal();
+  try{const r=await api("/api/audit/rerun/"+tid,{method:"POST"});await executeRun(t.nodeId,r.taskId,r.runIndex);}
+  catch(e){toast("重跑失败："+e.message,"err");}
+}
+
+/* fulltext */
+const FULL_CSS='body{max-width:760px;margin:40px auto;padding:0 20px;font-family:-apple-system,"PingFang SC","Segoe UI",Helvetica,Arial,sans-serif;line-height:1.9;color:#1c232b;background:#fff}h1{font-size:22px;margin:0 0 4px}.meta{color:#8a8a8a;font-size:13px;margin-bottom:16px;border-bottom:1px solid #eee;padding-bottom:14px}p{margin:12px 0}.hint{color:#b26b00;background:#fff7e6;border:1px solid #f0d9a8;border-radius:6px;padding:6px 10px}.foot{color:#bbb;font-size:12px;margin-top:28px}';
+async function openFullText(docId,page,para){
+  const d=docById(docId);
+  const w=window.open("","_blank");
+  if(!w){toast("浏览器拦截了新标签页，请允许弹窗后重试","warn");return;}
+  w.document.write('<meta charset="utf-8"><title>加载中…</title><p style="font-family:sans-serif;padding:20px">正在加载全文…</p>');
+  try{
+    const r=await api("/api/documents/"+docId+"/fulltext");
+    const paras=[];
+    r.pages.forEach(pg=>pg.paragraphs.forEach((t,idx)=>{
+      const target=(page!=null&&pg.page===page&&idx===(para||0));
+      paras.push('<p id="'+(target?"tgt":"p"+pg.page+"_"+idx)+'"'+(target?' style="background:#fff7e6;border-left:3px solid #f0c060;padding:6px 10px"':'')+'>'+esc(t)+'</p>');
+    }));
+    const hl=(page!=null)?('<p class="hint">由「原文出处」定位到 p.'+page+' 第 '+((para||0)+1)+' 段</p>'):"";
+    const html='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>'+esc(r.title)+' · 全文</title><style>'+FULL_CSS+'</style></head><body><h1>'+esc(r.title)+'</h1><div class="meta">'+esc(d.lang||"")+' · 本地 PDF 文本层解析</div>'+hl+(paras.join("")||'<p class="muted">无正文（可能为扫描版）</p>')+'<p class="foot">— 全文来自本地 PDF 文本层解析 · 数据不出机 —</p></body></html>';
+    w.document.open();w.document.write(html);w.document.close();
+    setTimeout(()=>{const el=w.document.getElementById("tgt");if(el&&el.scrollIntoView)el.scrollIntoView({block:"center"});},120);
+  }catch(e){
+    w.document.open();w.document.write('<meta charset="utf-8"><p style="font-family:sans-serif;padding:20px;color:#b00">加载失败：'+esc(e.message)+'</p>');w.document.close();
+  }
+}
+
+async function parseDoc(id){
+  const d=docById(id);
+  try{
+    await api("/api/documents/"+id+"/parse",{method:"POST"});
+    await loadDocs(d.catId);await loadCategories();renderAll();
+    toast("已解析："+d.title.slice(0,14)+"…");
+  }catch(e){toast("解析失败："+e.message,"err");await loadDocs(d.catId);renderAll();}
+}
+async function parseNode(catId){
+  const list=nodeDocs(catId).filter(d=>d.status==="待解析"||d.status==="失败");
+  if(!list.length){toast("该节点没有待解析/失败的文献","warn");return;}
+  toast("开始批量解析 "+list.length+" 篇…");
+  try{
+    const r=await postJSON("/api/documents/parse-batch",{category_id:catId});
+    await loadCategories();renderAll();
+    toast("批量解析完成：成功 "+r.parsed+" · 失败 "+r.failed);
+  }catch(e){toast("批量解析失败："+e.message,"err");}
+}
+async function deleteDoc(id){
+  const d=docById(id);
+  if(!confirm("确定移除该文献「"+d.title+"」？此操作不可恢复。"))return;
+  try{
+    await api("/api/documents/"+id,{method:"DELETE"});
+    await loadDocs(d.catId);await loadCategories();
+    renderAll();toast("已移除："+d.title.slice(0,14));
+  }catch(e){toast("移除失败："+e.message,"err");}
+}
+
+/* tour (minimal skeleton) */
+function ensureTourSelection(){
+  if(!nodeResults[state.selectedNode]){
+    const withRes=cats.find(c=>nodeResults[c.id]);
+    if(withRes)state.selectedNode=withRes.id;
+  }
+  const res=curRes();
+  if(res&&res.gaps.length){const g=res.gaps[0];state.mmSel={type:"gap",id:g.id};state.reader={list:g.evidence,idx:0};renderAll();}
+}
+function ensureTourReader(){
+  if(state.reader.list.length)return;
+  const res=curRes();
+  if(res&&res.gaps.length){const g=res.gaps[0];state.mmSel={type:"gap",id:g.id};state.reader={list:g.evidence,idx:0};renderAll();}
+}
+function startTour(){
+  const steps=[
+    {sel:null,title:"欢迎使用新手模式",text:"按主线：文献分类 → 生成 → 看缺口/选题 → 原文出处 → 导出，带你走一遍。"},
+    {sel:".library",title:"① 文献分类",text:"左栏按研究方向做文献分类。可「新建方向/子类」「导入文献」；底部按钮对选中节点生成缺口与选题。"},
+    {sel:".stream",title:"② 缺口/选题生成结果",text:"中栏展示生成的缺口/选题（节点 → 缺口 → 选题连线）。点缺口/选题看详情。",onEnter:ensureTourSelection},
+    {sel:".reader",title:"③ 原文出处",text:"点详情里的证据，右栏定位并高亮原文；点标题可在新标签打开全文；可上一处/下一处。",onEnter:ensureTourReader},
+    {sel:'[data-act="open:export"]',title:"④ 导出",text:"顶栏「导出」：先选任务（节点 + 第 N 次）再选格式（Markdown / Word / PDF 打印）。"}
+  ];
+  let i=0;const spot=$("#spotlight"),box=$("#spotBox");
+  function clearGlow(){$$(".spot-glow").forEach(e=>e.classList.remove("spot-glow"));}
+  function show(){
+    clearGlow();
+    if(i>=steps.length){finish(true);return;}
+    const st=steps[i];
+    if(st.onEnter)st.onEnter();
+    const el=st.sel?$(st.sel):null;
+    spot.style.background=el?"transparent":"rgba(6,10,14,.6)";
+    if(el)el.classList.add("spot-glow");
+    box.innerHTML='<div class="sp-title">'+esc(st.title)+'</div><div style="font-size:13px;margin-bottom:12px">'+esc(st.text)+'</div>'+
+      '<div style="display:flex;gap:8px;justify-content:flex-end"><button class="ghost" data-act="tour:skip">跳过</button>'+(i>0?'<button class="ghost" data-act="tour:prev">上一步</button>':'')+'<button class="primary" data-act="tour:next">'+(i===steps.length-1?"完成":"下一步")+'</button></div>';
+    spot.classList.add("show");
+  }
+  function finish(done){clearGlow();spot.classList.remove("show");spot.style.background="";box.innerHTML="";toast(done?"引导完成 🎉 已了解主流程，开始你的第一个方向吧！":"已退出引导");}
+  state._tour={show,prev:()=>{i=Math.max(0,i-1);show();},next:()=>{i++;show();},finish:()=>finish(false)};
+  show();
+}
+
+/* ---------------- dispatcher ---------------- */
+document.addEventListener("click",e=>{
+  const el=e.target.closest("[data-act]");if(!el)return;
+  const act=el.dataset.act;
+  const run={
+    "mode:pro":()=>switchMode("pro"),
+    "mode:novice":()=>switchMode("novice"),
+    "open:taskcenter":openTaskCenter,
+    "open:history":openTaskCenter,
+    "open:bell":openBell,
+    "open:export":()=>openExport(),
+    "open:settings":openSettings,
+    "close-modal":closeModal,
+    "tree:select":()=>selectNode(el.dataset.id),
+    "tree:toggle":()=>{const id=el.dataset.id;state.expanded[id]=!state.expanded[id];renderTree();},
+    "tree:addroot":()=>openNewCat(null),
+    "tree:addchild":()=>openNewCat(state.selectedNode),
+    "open:import":openImport,
+    "node:generate":()=>runForNode(state.selectedNode),
+    "guide:tour":()=>startTour(),
+    "mm:gap":()=>selectMM("gap",el.dataset.id),
+    "mm:topic":()=>selectMM("topic",el.dataset.id),
+    "ev":()=>{const obj=findObj(el.dataset.type,el.dataset.id);if(!obj)return;state.reader={list:obj.evidence,idx:+el.dataset.eidx};renderReader();},
+    "reader:prev":()=>{state.reader.idx=(state.reader.idx-1+state.reader.list.length)%state.reader.list.length;renderReader();},
+    "reader:next":()=>{state.reader.idx=(state.reader.idx+1)%state.reader.list.length;renderReader();},
+    "review":()=>openReview(el.dataset.type,el.dataset.id),
+    "review:save":()=>saveReview(el.dataset.type,el.dataset.id),
+    "doc:parse":()=>parseDoc(el.dataset.id),
+    "parse:node":()=>parseNode(el.dataset.id),
+    "doc:del":()=>deleteDoc(el.dataset.id),
+    "doc:open":()=>openFullText(el.dataset.id,el.dataset.page!=null&&el.dataset.page!==""?+el.dataset.page:null,el.dataset.para!=null&&el.dataset.para!==""?+el.dataset.para:null),
+    "import:pick":()=>$("#fileInput").click(),
+    "import:meta":metaImport,
+    "import:newdir":()=>importNewCat("dir"),
+    "import:newsub":()=>importNewCat("sub"),
+    "import:newcat-save":importNewCatSave,
+    "import:newcat-cancel":()=>$("#imp-newcat")&&$("#imp-newcat").classList.add("hidden"),
+    "import:commit":commitImport,
+    "newcat:save":()=>saveNewCat(el.dataset.parent||null),
+    "set:save":saveSettings,
+    "set:check":modelSelfCheck,
+    "export:do":doExport,
+    "dash:view":()=>viewTask(el.dataset.task),
+    "dash:export":()=>openExport(el.dataset.task),
+    "dash:trace":()=>openTrajectory(el.dataset.task),
+    "dash:rerun":()=>rerunTask(el.dataset.task),
+    "trace:rerun":()=>rerunTask(el.dataset.task),
+    "trace:md":()=>download("/api/export/"+el.dataset.task+"/md"),
+    "trace:docx":()=>download("/api/export/"+el.dataset.task+"/docx"),
+    "tour:next":()=>state._tour&&state._tour.next(),
+    "tour:prev":()=>state._tour&&state._tour.prev(),
+    "tour:skip":()=>state._tour&&state._tour.finish()
+  }[act];
+  if(run)run();
+});
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-imp]");if(!t)return;
+  $$(".tabs2 button").forEach(b=>b.classList.toggle("active",b===t));
+  ["file","meta","dedup"].forEach(k=>{const el=$("#imp-"+k);if(el)el.classList.toggle("hidden",k!==t.dataset.imp);});
+});
+document.addEventListener("change",e=>{
+  if(e.target.name==="expTask")previewReport(e.target.value);
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeModal();state._tour&&state._tour.finish();}});
+document.addEventListener("dblclick",e=>{
+  if(e.target.closest("button"))return;
+  const t=e.target.closest("[data-doc]");if(!t)return;
+  openFullText(t.dataset.doc);
+});
+
+/* ---------------- init ---------------- */
+window.addEventListener("DOMContentLoaded",async()=>{
+  try{
+    const h=await api("/api/health").catch(()=>null);
+    if(h)$("#engineTag").textContent=h.providers&&h.providers.ollama?"本地LLM可用":"离线引擎";
+  }catch(_){}
+  try{
+    await loadCategories();
+    await loadDashboard();
+    if(state.selectedNode)await loadResultsByNode(state.selectedNode);
+  }catch(e){toast("初始化失败："+e.message+"（请确认后端已启动）","err");}
+  renderAll();
+  setTimeout(()=>toast("研究缺口工作台 MVP：左=分类树 · 中=节点脑图 · 右=原文出处。数据本地、可断网。"),900);
+});
+</script>
+</body>
+</html>

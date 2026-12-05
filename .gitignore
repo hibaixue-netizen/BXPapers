@@ -1,0 +1,10 @@
+# 运行时数据（含用户真实论文，禁止外传）
+data/
+*.db
+*.sqlite
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

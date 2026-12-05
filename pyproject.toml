@@ -1,0 +1,22 @@
+[project]
+name = "research-gap-workbench"
+version = "0.1.0"
+description = "Local research-gap discovery workbench (M0) — 输入文献→抽取证据→缺口→带证据选题"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "pydantic>=2.6",
+  "python-multipart>=0.0.9",
+  "pypdf>=4.2",
+  "httpx>=0.27",
+  "numpy>=1.26",
+  "python-docx>=1.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "reportlab>=4.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+pythonpath = ["backend"]

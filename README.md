@@ -27,6 +27,13 @@ uv run python scripts/make_samples.py
 6. 顶栏「导出」→ 选任务与格式（Markdown / Word / PDF 打印）。
 7. 顶部「最近 3 次」仪表可「查看结果 / 回看轨迹 / 重跑」。
 
+## 在线演示（GitHub Pages · 预置 demo 数据）
+
+- 直接访问：**https://hibaixue-netizen.github.io/BXPapers/** （静态页，无需后端）
+- 预置内容：方向「机器人应用和劳动市场」+ 默认文献库「AI就业文献PDF」**50 篇**（42 解析成功 / 8 无文本层，中英混合）+ 离线引擎生成的**缺口 10 条、选题 8 个**；含仪表「最近任务」与运行快照。
+- 实现：`gh-pages` 分支的 `frontend/index.html` 内置 demo 数据，并以 fetch 拦截层按 `/api/*` 返回，故公网静态即可渲染分类树/文献库/缺口/选题/原文出处。
+- 边界：预置 demo 为**离线（B）结果**（缺口均为单篇推断、题目偏模板化）；装好本地 Ollama 后可用 A 模式（`RGW_PROVIDER=ollama`）重生成更佳结果并更新 demo。静态页为只读浏览，导入/解析/导出等写操作需在本地后端进行。
+
 ## 生成引擎
 
 - 默认 **离线确定性引擎**（`RGW_PROVIDER=offline`，即当前 B 模式）：从「局限 / 未来工作 / 尚未 /
